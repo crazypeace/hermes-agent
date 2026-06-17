@@ -103,6 +103,8 @@ class BrowserbaseBrowserProvider(BrowserProvider):
             os.environ.get("BROWSERBASE_KEEP_ALIVE", "true").lower() != "false"
         )
         custom_timeout_ms = os.environ.get("BROWSERBASE_SESSION_TIMEOUT")
+        viewport_width = os.environ.get("BROWSERBASE_VIEWPORT_WIDTH")
+        viewport_height = os.environ.get("BROWSERBASE_VIEWPORT_HEIGHT")
 
         features_enabled = {
             "basic_stealth": True,
@@ -110,6 +112,7 @@ class BrowserbaseBrowserProvider(BrowserProvider):
             "advanced_stealth": False,
             "keep_alive": False,
             "custom_timeout": False,
+            "viewport": False,
         }
 
         session_config: Dict[str, object] = {"projectId": config["project_id"]}
@@ -130,8 +133,28 @@ class BrowserbaseBrowserProvider(BrowserProvider):
         if enable_proxies:
             session_config["proxies"] = True
 
+        # --- browserSettings (advancedStealth + viewport) ---
+        browser_settings: Dict[str, object] = {}
         if enable_advanced_stealth:
-            session_config["browserSettings"] = {"advancedStealth": True}
+            browser_settings["advancedStealth"] = True
+        if viewport_width and viewport_height:
+            try:
+                w, h = int(viewport_width), int(viewport_height)
+                if w > 0 and h > 0:
+                    browser_settings["viewport"] = {"width": w, "height": h}
+                    features_enabled["viewport"] = True
+                else:
+                    logger.warning(
+                        "Invalid BROWSERBASE_VIEWPORT dimensions: %sx%s", w, h
+                    )
+            except ValueError:
+                logger.warning(
+                    "Invalid BROWSERBASE_VIEWPORT_WIDTH/HEIGHT value: %s x %s",
+                    viewport_width,
+                    viewport_height,
+                )
+        if browser_settings:
+            session_config["browserSettings"] = browser_settings
 
         # --- Create session via API ---
         headers = {
